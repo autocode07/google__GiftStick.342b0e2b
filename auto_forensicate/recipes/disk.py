@@ -282,59 +282,6 @@ class DiskRecipe(base.BaseRecipe):
   This Recipe acquires the raw image of all disks on the system.
   """
 
-  def __init__(self, name, options=None):
-    """Class for a disks acquisition Recipe"""
-    self.use_dcfldd = True
-    super().__init__(name, options=options)
-
-  def _GetLsblkDict(self):
-    """Calls lsblk.
-
-    Returns:
-      dict: the output of the lsblk command.
-    """
-    lsblk_path = hostinfo.Which('lsblk')
-    lsblk_output = subprocess.check_output(
-        [lsblk_path, '-J', '--bytes', '-o', '+UUID,FSTYPE,SERIAL'])
-    return json.loads(lsblk_output)
-
-  def _ListAllDisksMac(self):
-    """Lists all disks connected to the machine.
-
-    Returns:
-      list(MacDiskArtifact): a list of disks.
-    """
-    disk_list = []
-    for mac_disk in macdisk.WholeDisks():
-      disk_name = mac_disk.deviceidentifier
-      disk_size = mac_disk.totalsize
-      disk = MacDiskArtifact(
-          os.path.join('/dev', disk_name), disk_size,
-          use_dcfldd=self.use_dcfldd)
-      disk_list.append(disk)
-    return disk_list
-
-  def _IsDiskMounted(self, lsblk_device_dict):
-    """Returns True if the disk has a mounted partition.
-
-    Args:
-      lsblk_device_dict: a dict containing the information about the device from
-        lsblk.
-    Returns:
-      bool: True if the disk has at least one mounted partition.
-    """
-
-    if 'mountpoint' in lsblk_device_dict and lsblk_device_dict['mountpoint']:
-      return True
-
-    if 'children' in lsblk_device_dict:
-      res = [
-          self._IsDiskMounted(grandchild)
-          for grandchild in lsblk_device_dict['children']]
-      return any(res)
-
-    return False
-
   def _ListAllDisksLinux(self):
     """Lists all disks connected to the machine.
 
@@ -354,67 +301,6 @@ class DiskRecipe(base.BaseRecipe):
             use_dcfldd=self.use_dcfldd)
         disk_list.append(disk)
     return disk_list
-
-  def _ListDisks(self, all_devices=False, names=None):
-    """Builds a list of DiskArtifact object to acquire.
-
-    Args:
-      all_devices(bool): whether to also list devices that aren't internal to
-        the system's (ie: removable media).
-      names(list(str)): list of disk names (eg: ['sda', 'sdc']) to acquire.
-    Returns:
-      list(DiskArtifact): a sorted (and curated) list of disks to acquire.
-    """
-    disk_list = []
-    if self._platform == 'darwin':
-      disk_list = self._ListAllDisksMac()
-    else:
-      disk_list = self._ListAllDisksLinux()
-
-    # We order the list by size, descending.
-    disk_list = sorted(disk_list, reverse=True, key=lambda disk: disk.size)
-    if names:
-      return [disk for disk in disk_list if disk.name in names]
-    if not all_devices:
-      # We resort to guessing
-      return [disk for disk in disk_list if disk.ProbablyADisk()]
-    return disk_list
-
-  def _GetListDisksArtifact(self):
-    """Generates a StringArtifact containing information about all disks.
-
-    Returns:
-      StringArtifact: the artifact.
-    """
-    if self._platform == 'darwin':
-      #pylint: disable=protected-access
-      diskutil_artifact = base.StringArtifact(
-          'Disks/diskutil.txt', json.dumps(
-              [md._attributes for md in macdisk.WholeDisks()]))
-      return diskutil_artifact
-
-    lsblk_artifact = base.StringArtifact(
-        'Disks/lsblk.txt', json.dumps(self._GetLsblkDict()))
-    return lsblk_artifact
-
-  def _GetDiskInfoArtifact(self, disk):
-    """Returns an StringArtifact containing info about a disk being copied.
-
-    Args:
-      disk(DiskArtifact): the disk object to get info from.
-
-    Returns:
-      StringArtifact: the disk info artifact.
-    """
-    if self._platform == 'darwin':
-      # TODO
-      return None
-
-    #pylint: disable=protected-access
-    udevadm_artifact = base.StringArtifact(
-        'Disks/{0:s}.udevadm.txt'.format(disk.name),
-        disk._GetUdevadmProperty('udevadm_text_output'))
-    return udevadm_artifact
 
   def GetArtifacts(self):
     """Selects the Artifacts to acquire.
@@ -468,3 +354,117 @@ class DiskRecipe(base.BaseRecipe):
         artifacts.append(hashlog_artifact)
 
     return artifacts
+
+  def _GetDiskInfoArtifact(self, disk):
+    """Returns an StringArtifact containing info about a disk being copied.
+
+    Args:
+      disk(DiskArtifact): the disk object to get info from.
+
+    Returns:
+      StringArtifact: the disk info artifact.
+    """
+    if self._platform == 'darwin':
+      # TODO
+      return None
+
+    #pylint: disable=protected-access
+    udevadm_artifact = base.StringArtifact(
+        'Disks/{0:s}.udevadm.txt'.format(disk.name),
+        disk._GetUdevadmProperty('udevadm_text_output'))
+    return udevadm_artifact
+
+  def _GetLsblkDict(self):
+    """Calls lsblk.
+
+    Returns:
+      dict: the output of the lsblk command.
+    """
+    lsblk_path = hostinfo.Which('lsblk')
+    lsblk_output = subprocess.check_output(
+        [lsblk_path, '-J', '--bytes', '-o', '+UUID,FSTYPE,SERIAL'])
+    return json.loads(lsblk_output)
+
+  def __init__(self, name, options=None):
+    """Class for a disks acquisition Recipe"""
+    self.use_dcfldd = True
+    super().__init__(name, options=options)
+
+  def _GetListDisksArtifact(self):
+    """Generates a StringArtifact containing information about all disks.
+
+    Returns:
+      StringArtifact: the artifact.
+    """
+    if self._platform == 'darwin':
+      #pylint: disable=protected-access
+      diskutil_artifact = base.StringArtifact(
+          'Disks/diskutil.txt', json.dumps(
+              [md._attributes for md in macdisk.WholeDisks()]))
+      return diskutil_artifact
+
+    lsblk_artifact = base.StringArtifact(
+        'Disks/lsblk.txt', json.dumps(self._GetLsblkDict()))
+    return lsblk_artifact
+
+  def _ListDisks(self, all_devices=False, names=None):
+    """Builds a list of DiskArtifact object to acquire.
+
+    Args:
+      all_devices(bool): whether to also list devices that aren't internal to
+        the system's (ie: removable media).
+      names(list(str)): list of disk names (eg: ['sda', 'sdc']) to acquire.
+    Returns:
+      list(DiskArtifact): a sorted (and curated) list of disks to acquire.
+    """
+    disk_list = []
+    if self._platform == 'darwin':
+      disk_list = self._ListAllDisksMac()
+    else:
+      disk_list = self._ListAllDisksLinux()
+
+    # We order the list by size, descending.
+    disk_list = sorted(disk_list, reverse=True, key=lambda disk: disk.size)
+    if names:
+      return [disk for disk in disk_list if disk.name in names]
+    if not all_devices:
+      # We resort to guessing
+      return [disk for disk in disk_list if disk.ProbablyADisk()]
+    return disk_list
+
+  def _ListAllDisksMac(self):
+    """Lists all disks connected to the machine.
+
+    Returns:
+      list(MacDiskArtifact): a list of disks.
+    """
+    disk_list = []
+    for mac_disk in macdisk.WholeDisks():
+      disk_name = mac_disk.deviceidentifier
+      disk_size = mac_disk.totalsize
+      disk = MacDiskArtifact(
+          os.path.join('/dev', disk_name), disk_size,
+          use_dcfldd=self.use_dcfldd)
+      disk_list.append(disk)
+    return disk_list
+
+  def _IsDiskMounted(self, lsblk_device_dict):
+    """Returns True if the disk has a mounted partition.
+
+    Args:
+      lsblk_device_dict: a dict containing the information about the device from
+        lsblk.
+    Returns:
+      bool: True if the disk has at least one mounted partition.
+    """
+
+    if 'mountpoint' in lsblk_device_dict and lsblk_device_dict['mountpoint']:
+      return True
+
+    if 'children' in lsblk_device_dict:
+      res = [
+          self._IsDiskMounted(grandchild)
+          for grandchild in lsblk_device_dict['children']]
+      return any(res)
+
+    return False
