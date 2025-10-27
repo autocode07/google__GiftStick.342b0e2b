@@ -28,7 +28,7 @@ from auto_forensicate.ux import cli
 from auto_forensicate.ux import gui
 
 
-class DiskArtifact(base.BaseArtifact):
+class DiskArtifact():
   """The DiskArtifact class.
 
   Attributes:
