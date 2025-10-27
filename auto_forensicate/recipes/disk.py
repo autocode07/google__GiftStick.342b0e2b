@@ -207,23 +207,6 @@ class LinuxDiskArtifact(DiskArtifact):
     size (int): the size of the artifact, in bytes.
   """
 
-  def __init__(self, path, size, mounted=False, use_dcfldd=True):
-    """Initializes a LinuxDiskArtifact object.
-
-    Args:
-      path(str): the path to the disk.
-      size(str): the size of the disk.
-      mounted(bool): whether the disk has a mounted partition.
-      use_dcfldd(bool): whether to use dcfldd to read from the blockdevice.
-
-    Raises:
-      ValueError: if path is none, doesn't start with '/dev' or size is =< 0.
-    """
-
-    super(LinuxDiskArtifact, self).__init__(path, size, use_dcfldd=use_dcfldd)
-
-    self._udevadm_metadata = None
-
   def GetDescription(self):
     """Get a human readable description of the device.
 
