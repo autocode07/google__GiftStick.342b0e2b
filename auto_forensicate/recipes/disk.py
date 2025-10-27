@@ -276,7 +276,7 @@ class LinuxDiskArtifact(DiskArtifact):
     return self._GetUdevadmProperty('ID_BUS') == 'usb'
 
 
-class DiskRecipe(base.BaseRecipe):
+class DiskRecipe():
   """The DiskRecipe class.
 
   This Recipe acquires the raw image of all disks on the system.
